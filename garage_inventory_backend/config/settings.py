@@ -42,7 +42,10 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_filters",
     "inventory",
-    "stock_tracking",  # <-- add
+    "stock_tracking",
+    "categories",
+    "suppliers",
+    "sales_usage",  # <-- add
 ]
 
 MIDDLEWARE = [
