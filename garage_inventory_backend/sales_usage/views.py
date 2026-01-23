@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Sum, Avg
+from django.db.models import Sum, Avg, Q  # <-- add Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -104,11 +104,9 @@ class SalesUsageTransactions(APIView):
 
         if search:
             qs = qs.filter(
-                item_name__icontains=search
-            ) | qs.filter(
-                part_number__icontains=search
-            ) | qs.filter(
-                customer__icontains=search
+                Q(item_name__icontains=search)
+                | Q(part_number__icontains=search)
+                | Q(customer__icontains=search)
             )
 
         data = SalesUsageTransactionSerializer(qs, many=True).data

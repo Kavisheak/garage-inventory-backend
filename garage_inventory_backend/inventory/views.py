@@ -8,7 +8,7 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
     queryset = InventoryItem.objects.all()
     serializer_class = InventoryItemSerializer
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
-    search_fields = ["part_number", "name", "category", "location", "supplier"]
+    search_fields = ["part_number", "name", "category", "location", "supplier__name", "supplier_name"]
     filterset_fields = ["category"]
 
 

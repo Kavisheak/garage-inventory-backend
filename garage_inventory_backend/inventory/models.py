@@ -1,4 +1,5 @@
 from django.db import models
+from suppliers.models import Supplier  # <-- add
 
 class InventoryItem(models.Model):
     part_number = models.CharField(max_length=50, unique=True)
@@ -8,7 +9,16 @@ class InventoryItem(models.Model):
     min_stock = models.PositiveIntegerField(default=0)
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     location = models.CharField(max_length=100, blank=True, default="")
-    supplier = models.CharField(max_length=150, blank=True, default="")
+
+    # OLD was: supplier = models.CharField(...)
+    supplier_name = models.CharField(max_length=150, blank=True, default="")  # legacy/snapshot
+    supplier = models.ForeignKey(
+        Supplier,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="inventory_items",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
