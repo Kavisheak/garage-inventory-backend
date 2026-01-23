@@ -55,11 +55,11 @@ def _item_row(item: InventoryItem) -> dict:
         "percent": percent,
         "status": status_label,
         "date": last_dt.strftime("%m/%d/%Y") if last_dt else None,
-        # extra raw fields (useful for later frontend improvements)
         "qty": qty,
         "target_stock": target,
         "min_stock": min_stock,
         "last_restocked_at": last_dt.isoformat() if last_dt else None,
+        "supplier": item.supplier.name if getattr(item, "supplier_id", None) else (getattr(item, "supplier_name", "") or ""),
     }
 
 
@@ -112,7 +112,7 @@ class StockTrackingItems(APIView):
     Returns table rows for the stock tracking page.
     """
     def get(self, request):
-        qs = InventoryItem.objects.all().select_related("stock_target")
+        qs = InventoryItem.objects.all().select_related("stock_target", "supplier")
 
         search = (request.GET.get("search") or "").strip()
         category = (request.GET.get("category") or "").strip()
@@ -127,7 +127,8 @@ class StockTrackingItems(APIView):
                 | Q(name__icontains=search)
                 | Q(category__icontains=search)
                 | Q(location__icontains=search)
-                | Q(supplier__icontains=search)
+                | Q(supplier__name__icontains=search)
+                | Q(supplier_name__icontains=search)
             )
 
         rows = [_item_row(it) for it in qs]

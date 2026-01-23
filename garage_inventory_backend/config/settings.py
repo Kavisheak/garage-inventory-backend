@@ -46,6 +46,8 @@ INSTALLED_APPS = [
     "categories",
     "suppliers",
     "sales_usage",  # <-- add
+    "purchase_orders",
+    "dashboard",  # <-- add
 ]
 
 MIDDLEWARE = [
