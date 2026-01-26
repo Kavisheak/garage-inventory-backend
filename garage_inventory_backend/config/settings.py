@@ -45,9 +45,10 @@ INSTALLED_APPS = [
     "stock_tracking",
     "categories",
     "suppliers",
-    "sales_usage",  # <-- add
+    "sales_usage",
     "purchase_orders",
-    "dashboard",  # <-- add
+    "dashboard",
+    "accounts",  # <-- add
 ]
 
 MIDDLEWARE = [
@@ -137,6 +138,8 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
     "http://localhost:3001",
     "http://127.0.0.1:3001",
+    "http://localhost:5173",      # <-- add (Vite)
+    "http://127.0.0.1:5173",      # <-- add (Vite)
 ]
 
 REST_FRAMEWORK = {
@@ -144,8 +147,11 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
-    # Dev-friendly defaults: avoid SessionAuthentication CSRF blocking POST/PATCH/DELETE from React.
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    # Enable JWT parsing (does NOT force auth unless permissions require it)
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    # Keep your current behavior (all other APIs still open) unless you change per-view
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
 }
 
