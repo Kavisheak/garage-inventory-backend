@@ -10,7 +10,7 @@ class InventoryItemSerializer(serializers.ModelSerializer):
         allow_null=True,
         write_only=True,
     )
-    supplier = serializers.SerializerMethodField()  # string for UI
+    supplier = serializers.SerializerMethodField()
 
     class Meta:
         model = InventoryItem
@@ -23,11 +23,22 @@ class InventoryItemSerializer(serializers.ModelSerializer):
             "min_stock",
             "price",
             "location",
-            "supplier",      # string
-            "supplier_id",   # write-only
+            "supplier",
+            "supplier_id",
             "created_at",
             "updated_at",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        request = self.context.get("request")
+        if request and getattr(request, "user", None) and request.user.is_authenticated:
+            garage_name = (getattr(getattr(request.user, "profile", None), "garage_name", "") or "").strip()
+            if garage_name:
+                self.fields["supplier_id"].queryset = Supplier.objects.filter(garage_name=garage_name)
+            else:
+                self.fields["supplier_id"].queryset = Supplier.objects.none()
 
     def get_supplier(self, obj: InventoryItem) -> str:
         if obj.supplier_id:

@@ -13,8 +13,9 @@ class SalesUsageTransaction(models.Model):
         (USAGE, "Usage"),
     ]
 
-    # Use TR-001 style id so frontend can display directly
-    txn_id = models.CharField(max_length=20, unique=True)
+    garage_name = models.CharField(max_length=120, blank=True, default="")  # <-- add
+
+    txn_id = models.CharField(max_length=20)  # remove global unique=True if you want per-garage IDs
 
     # Link to inventory item when possible (optional because UI can send just item name)
     item = models.ForeignKey(
@@ -25,7 +26,7 @@ class SalesUsageTransaction(models.Model):
         related_name="sales_usage_transactions",
     )
 
-    item_name = models.CharField(max_length=255)  # snapshot
+    item_name = models.CharField(max_length=255)
     part_number = models.CharField(max_length=50, blank=True, default="")
 
     qty = models.PositiveIntegerField()
@@ -39,6 +40,9 @@ class SalesUsageTransaction(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["garage_name", "txn_id"], name="uniq_txn_id_per_garage"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.txn_id} {self.txn_type} {self.item_name}"

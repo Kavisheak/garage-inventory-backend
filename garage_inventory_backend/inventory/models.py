@@ -1,8 +1,12 @@
 from django.db import models
-from suppliers.models import Supplier  # <-- add
+from suppliers.models import Supplier
 
 class InventoryItem(models.Model):
-    part_number = models.CharField(max_length=50, unique=True)
+    garage_name = models.CharField(max_length=120, blank=True, default="")  # <-- add
+
+    # per-garage unique (remove global unique=True)
+    part_number = models.CharField(max_length=50)
+
     name = models.CharField(max_length=255)
     category = models.CharField(max_length=100, blank=True, default="")
     qty = models.PositiveIntegerField(default=0)
@@ -10,8 +14,7 @@ class InventoryItem(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     location = models.CharField(max_length=100, blank=True, default="")
 
-    # OLD was: supplier = models.CharField(...)
-    supplier_name = models.CharField(max_length=150, blank=True, default="")  # legacy/snapshot
+    supplier_name = models.CharField(max_length=150, blank=True, default="")
     supplier = models.ForeignKey(
         Supplier,
         null=True,
@@ -25,6 +28,9 @@ class InventoryItem(models.Model):
 
     class Meta:
         ordering = ["-updated_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["garage_name", "part_number"], name="uniq_part_number_per_garage"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.part_number} - {self.name}"
