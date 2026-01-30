@@ -20,21 +20,20 @@ class PurchaseOrder(models.Model):
         (CANCELED, "Canceled"),
     ]
 
-    po_number = models.CharField(max_length=30, unique=True)  # e.g. PO-2026-001
+    garage_name = models.CharField(max_length=120, blank=True, default="")  # <-- add
+
+    po_number = models.CharField(max_length=30)  # remove global unique=True
 
     supplier = models.ForeignKey(Supplier, null=True, blank=True, on_delete=models.SET_NULL)
-    supplier_name = models.CharField(max_length=200, blank=True, default="")  # snapshot for UI
+    supplier_name = models.CharField(max_length=200, blank=True, default="")
 
     order_date = models.DateField(default=timezone.localdate)
     expected_date = models.DateField(null=True, blank=True)
 
-    # Frontend currently sends a single "items" string; keep it as summary
     items_summary = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, default="")
 
-    # Can be set directly from frontend OR computed from lines (we support both)
     amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -42,6 +41,9 @@ class PurchaseOrder(models.Model):
 
     class Meta:
         ordering = ["-updated_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["garage_name", "po_number"], name="uniq_po_number_per_garage"),
+        ]
 
     def __str__(self) -> str:
         return self.po_number

@@ -48,7 +48,7 @@ INSTALLED_APPS = [
     "sales_usage",
     "purchase_orders",
     "dashboard",
-    "accounts",  # <-- add
+    "accounts.apps.AccountsConfig",  # <-- change from "accounts"
 ]
 
 MIDDLEWARE = [
@@ -147,12 +147,10 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
-    # Enable JWT parsing (does NOT force auth unless permissions require it)
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
-    # Keep your current behavior (all other APIs still open) unless you change per-view
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

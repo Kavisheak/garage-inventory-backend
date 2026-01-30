@@ -9,5 +9,4 @@ User = get_user_model()
 
 @receiver(post_save, sender=User)
 def ensure_profile(sender, instance, created, **kwargs):
-    if created:
-        Profile.objects.create(user=instance)
+    Profile.objects.get_or_create(user=instance)

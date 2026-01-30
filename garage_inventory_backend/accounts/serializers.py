@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from .models import Profile
+
 User = get_user_model()
 
 
@@ -9,12 +11,26 @@ class RegisterSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=6)
-    garageName = serializers.CharField(max_length=120, allow_blank=True, required=False)
+
+    # require garage name (prevents 403 later)
+    garageName = serializers.CharField(max_length=120, allow_blank=False, required=True)
+
+    role = serializers.ChoiceField(choices=Profile.Role.choices, required=False)
 
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Email already registered.")
         return value
+
+    def validate(self, attrs):
+        chosen_role = attrs.get("role")
+        is_first_user = not User.objects.exists()
+
+        # Only the very first registered user can become admin via public registration
+        if chosen_role == Profile.Role.ADMIN and not is_first_user:
+            raise serializers.ValidationError({"role": "Admin role cannot be self-registered."})
+
+        return attrs
 
     def create(self, validated_data):
         name = validated_data["name"].strip()
@@ -22,9 +38,9 @@ class RegisterSerializer(serializers.Serializer):
         password = validated_data["password"]
         garage_name = (validated_data.get("garageName") or "").strip()
 
+        chosen_role = validated_data.get("role")
         is_first_user = not User.objects.exists()
 
-        # default Django User needs a username; derive from email safely
         base = (email.split("@")[0] or "user")[:30]
         username = base
         i = 1
@@ -41,7 +57,7 @@ class RegisterSerializer(serializers.Serializer):
 
         # Profile created by signal
         user.profile.garage_name = garage_name
-        user.profile.role = "admin" if is_first_user else "staff"
+        user.profile.role = chosen_role or (Profile.Role.ADMIN if is_first_user else Profile.Role.STAFF)
         user.profile.save(update_fields=["garage_name", "role"])
 
         return user
