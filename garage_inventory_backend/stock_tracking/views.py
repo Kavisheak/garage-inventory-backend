@@ -1,12 +1,11 @@
 from django.db import transaction
 from django.db.models import Q, F
-from django.shortcuts import get_object_or_404  # <-- add
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from accounts.permissions import IsManagerOrAdmin  # <-- add
 
-from accounts.tenancy import get_garage_name  # <-- add
+from accounts.permissions import IsManagerOrAdmin
 from inventory.models import InventoryItem
 from .models import StockMovement
 
@@ -91,8 +90,7 @@ class StockTrackingOverview(APIView):
     Returns counts used by the 3 stat cards.
     """
     def get(self, request):
-        garage_name = get_garage_name(request)
-        qs = InventoryItem.objects.filter(garage_name=garage_name).select_related("stock_target")
+        qs = InventoryItem.objects.all().select_related("stock_target")
 
         critical = low = healthy = 0
         for it in qs:
@@ -113,8 +111,7 @@ class StockTrackingItems(APIView):
     Returns table rows for the stock tracking page.
     """
     def get(self, request):
-        garage_name = get_garage_name(request)
-        qs = InventoryItem.objects.filter(garage_name=garage_name).select_related("stock_target", "supplier")
+        qs = InventoryItem.objects.all().select_related("stock_target", "supplier")
 
         search = (request.GET.get("search") or "").strip()
         category = (request.GET.get("category") or "").strip()
@@ -147,8 +144,6 @@ class CriticalStockItems(APIView):
     Returns items where qty <= min_stock, sorted by worst shortage first.
     """
     def get(self, request):
-        garage_name = get_garage_name(request)
-
         try:
             limit = int(request.GET.get("limit", 10))
         except (TypeError, ValueError):
@@ -156,7 +151,7 @@ class CriticalStockItems(APIView):
         limit = max(1, min(100, limit))
 
         qs = (
-            InventoryItem.objects.filter(garage_name=garage_name)
+            InventoryItem.objects.all()
             .select_related("stock_target")
             .filter(qty__lte=F("min_stock"))
         )
@@ -180,5 +175,26 @@ class RestockItem(APIView):
         if not IsManagerOrAdmin().has_permission(request, self):
             return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
 
-        garage_name = get_garage_name(request)
-        # ...existing code...
+        item = get_object_or_404(InventoryItem.objects.select_for_update(), pk=pk)
+
+        try:
+            qty = int(request.data.get("qty", 0))
+        except (TypeError, ValueError):
+            return Response({"detail": "qty must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
+
+        if qty <= 0:
+            return Response({"detail": "qty must be > 0"}, status=status.HTTP_400_BAD_REQUEST)
+
+        note = (request.data.get("note") or "").strip()
+
+        item.qty = int(item.qty or 0) + qty
+        item.save(update_fields=["qty", "updated_at"])
+
+        StockMovement.objects.create(
+            item=item,
+            movement_type=StockMovement.RESTOCK,
+            delta=qty,
+            note=note,
+        )
+
+        return Response({"detail": "Restocked."}, status=status.HTTP_200_OK)

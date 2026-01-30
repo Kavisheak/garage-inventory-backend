@@ -6,18 +6,17 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated  # <-- add
+from rest_framework.permissions import IsAuthenticated
 
-from accounts.tenancy import get_garage_name
-from accounts.permissions import IsManagerOrAdmin  # <-- add
+from accounts.permissions import IsManagerOrAdmin
 from inventory.models import InventoryItem
 from stock_tracking.models import StockMovement
 from .models import SalesUsageTransaction
 from .serializers import SalesUsageTransactionSerializer
 
 
-def _next_txn_id(garage_name: str) -> str:
-    last = SalesUsageTransaction.objects.filter(garage_name=garage_name).order_by("-id").first()
+def _next_txn_id() -> str:
+    last = SalesUsageTransaction.objects.order_by("-id").first()
     if not last or not last.txn_id.startswith("TR-"):
         return "TR-001"
     try:
@@ -29,13 +28,9 @@ def _next_txn_id(garage_name: str) -> str:
 
 class SalesUsageSummary(APIView):
     def get(self, request):
-        garage_name = get_garage_name(request)
         today = timezone.localdate()
 
-        sale_qs = SalesUsageTransaction.objects.filter(
-            garage_name=garage_name,
-            txn_type=SalesUsageTransaction.SALE,
-        )
+        sale_qs = SalesUsageTransaction.objects.filter(txn_type=SalesUsageTransaction.SALE)
 
         total_revenue = sale_qs.aggregate(v=Sum("total"))["v"] or 0
         todays_sales = sale_qs.filter(created_at__date=today).count()
@@ -55,12 +50,10 @@ class SalesUsageSummary(APIView):
 
 class SalesUsageWeekly(APIView):
     def get(self, request):
-        garage_name = get_garage_name(request)
         today = timezone.localdate()
         start = today - timedelta(days=6)
 
         qs = SalesUsageTransaction.objects.filter(
-            garage_name=garage_name,
             created_at__date__gte=start,
             created_at__date__lte=today,
         )
@@ -86,14 +79,13 @@ class SalesUsageWeekly(APIView):
 
 
 class SalesUsageTransactions(APIView):
-    permission_classes = [IsAuthenticated]  # <-- add
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        garage_name = get_garage_name(request)
         t = (request.GET.get("type") or "").strip()
         search = (request.GET.get("search") or "").strip()
 
-        qs = SalesUsageTransaction.objects.filter(garage_name=garage_name)
+        qs = SalesUsageTransaction.objects.all()
 
         if t in (SalesUsageTransaction.SALE, SalesUsageTransaction.USAGE):
             qs = qs.filter(txn_type=t)
@@ -110,11 +102,8 @@ class SalesUsageTransactions(APIView):
 
     @transaction.atomic
     def post(self, request):
-        # Staff should not be allowed to change stock/financials
-        if not IsManagerOrAdmin().has_permission(request, self):  # <-- add
-            return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)  # <-- add
-
-        garage_name = get_garage_name(request)
+        if not IsManagerOrAdmin().has_permission(request, self):
+            return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
 
         txn_type = (request.data.get("txn_type") or "").strip()
         item_name = (request.data.get("item_name") or request.data.get("item") or "").strip()
@@ -144,14 +133,13 @@ class SalesUsageTransactions(APIView):
         if part_number:
             item = (
                 InventoryItem.objects.select_for_update()
-                .filter(garage_name=garage_name, part_number=part_number)
+                .filter(part_number=part_number)
                 .first()
             )
 
         total = round(qty * unit_price, 2)
         txn = SalesUsageTransaction.objects.create(
-            garage_name=garage_name,
-            txn_id=_next_txn_id(garage_name),
+            txn_id=_next_txn_id(),
             txn_type=txn_type,
             item=item,
             item_name=item.name if item else item_name,
@@ -180,3 +168,4 @@ class SalesUsageTransactions(APIView):
             )
 
         return Response(SalesUsageTransactionSerializer(txn).data, status=status.HTTP_201_CREATED)
+

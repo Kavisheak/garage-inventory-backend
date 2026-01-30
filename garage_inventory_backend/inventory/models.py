@@ -2,10 +2,7 @@ from django.db import models
 from suppliers.models import Supplier
 
 class InventoryItem(models.Model):
-    garage_name = models.CharField(max_length=120, blank=True, default="")  # <-- add
-
-    # per-garage unique (remove global unique=True)
-    part_number = models.CharField(max_length=50)
+    part_number = models.CharField(max_length=64)
 
     name = models.CharField(max_length=255)
     category = models.CharField(max_length=100, blank=True, default="")
@@ -29,7 +26,7 @@ class InventoryItem(models.Model):
     class Meta:
         ordering = ["-updated_at", "-created_at"]
         constraints = [
-            models.UniqueConstraint(fields=["garage_name", "part_number"], name="uniq_part_number_per_garage"),
+            models.UniqueConstraint(fields=["part_number"], name="uniq_part_number"),
         ]
 
     def __str__(self) -> str:
