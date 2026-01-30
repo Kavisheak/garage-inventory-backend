@@ -6,7 +6,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
 
-from accounts.tenancy import get_garage_name  # <-- add
 from inventory.models import InventoryItem
 from sales_usage.models import SalesUsageTransaction
 from purchase_orders.models import PurchaseOrder
@@ -52,9 +51,7 @@ class DashboardOverview(APIView):
     Returns everything DashboardPage needs (no hardcoded values).
     """
     def get(self, request):
-        garage_name = get_garage_name(request)
-
-        items = list(InventoryItem.objects.filter(garage_name=garage_name))
+        items = list(InventoryItem.objects.all())
 
         # ----- Stats: total + low/critical -----
         total_items = len(items)
@@ -69,7 +66,6 @@ class DashboardOverview(APIView):
 
         # ----- Pending Orders -----
         pending_orders = PurchaseOrder.objects.filter(
-            garage_name=garage_name,
             status__in=[PurchaseOrder.PENDING, PurchaseOrder.APPROVED, PurchaseOrder.SHIPPED],
         ).count()
 
@@ -79,7 +75,6 @@ class DashboardOverview(APIView):
         labels = [_month_label(d) for d in months]
 
         sales_qs = SalesUsageTransaction.objects.filter(
-            garage_name=garage_name,
             txn_type=SalesUsageTransaction.SALE,
         )
         # group using values list then map in python (works across db backends)

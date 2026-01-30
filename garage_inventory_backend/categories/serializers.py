@@ -10,9 +10,5 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = ["id", "name", "desc", "color", "items", "created_at", "updated_at"]
         read_only_fields = ["items", "created_at", "updated_at"]
-
     def get_items(self, obj: Category) -> int:
-        return InventoryItem.objects.filter(
-            garage_name=obj.garage_name,
-            category=obj.name,
-        ).count()
+        return InventoryItem.objects.filter(category=obj.name).count()

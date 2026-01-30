@@ -5,20 +5,19 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
-from accounts.permissions import IsManagerOrAdmin, ReadOnlyForStaffWriteForManagerAdmin  # <-- add
-from accounts.tenancy import scope_queryset, get_garage_name  # <-- add
+from accounts.permissions import IsManagerOrAdmin, ReadOnlyForStaffWriteForManagerAdmin
 from inventory.models import InventoryItem
 from stock_tracking.models import StockMovement
 from suppliers.models import Supplier
-from .models import PurchaseOrder, PurchaseOrderLine
+from .models import PurchaseOrder
 from .serializers import PurchaseOrderSerializer
 
 
-def _next_po_number(garage_name: str) -> str:
+def _next_po_number() -> str:
     year = timezone.localdate().year
     prefix = f"PO-{year}-"
     last = (
-        PurchaseOrder.objects.filter(garage_name=garage_name, po_number__startswith=prefix)
+        PurchaseOrder.objects.filter(po_number__startswith=prefix)
         .order_by("-id")
         .first()
     )
@@ -39,10 +38,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
     filterset_fields = ["status", "supplier_name"]
 
     def get_queryset(self):
-        return scope_queryset(
-            PurchaseOrder.objects.all().prefetch_related("lines"),
-            self.request,
-        )
+        return PurchaseOrder.objects.all().prefetch_related("lines")
 
     def get_permissions(self):
         if getattr(self, "action", None) == "receive":
@@ -51,29 +47,17 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        garage_name = get_garage_name(self.request)
         data = serializer.validated_data
 
-        supplier_name = (data.get("supplier_name") or "").strip()
-        supplier = Supplier.objects.filter(garage_name=garage_name, name=supplier_name).first() if supplier_name else None
-
         if not data.get("po_number"):
-            serializer.save(
-                garage_name=garage_name,
-                po_number=_next_po_number(garage_name),
-                supplier=supplier,
-            )
+            serializer.save(po_number=_next_po_number())
             return
 
-        serializer.save(garage_name=garage_name, supplier=supplier)
+        serializer.save()
 
     @transaction.atomic
     def perform_update(self, serializer):
-        garage_name = get_garage_name(self.request)
-        data = serializer.validated_data
-        supplier_name = (data.get("supplier_name") or "").strip()
-        supplier = Supplier.objects.filter(garage_name=garage_name, name=supplier_name).first() if supplier_name else None
-        serializer.save(supplier=supplier)
+        serializer.save()
 
     @action(detail=True, methods=["post"])
     @transaction.atomic
@@ -92,7 +76,7 @@ class PurchaseOrderViewSet(viewsets.ModelViewSet):
             if not item and ln.part_number:
                 item = (
                     InventoryItem.objects.select_for_update()
-                    .filter(garage_name=po.garage_name, part_number=ln.part_number)
+                    .filter(part_number=ln.part_number)
                     .first()
                 )
             if not item:

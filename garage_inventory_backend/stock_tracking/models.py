@@ -1,6 +1,4 @@
 from django.db import models
-from django.utils import timezone
-
 from inventory.models import InventoryItem
 
 
@@ -26,29 +24,26 @@ class StockMovement(models.Model):
     Tracks stock changes (restock/sale/adjustment).
     We store delta and also update InventoryItem.qty.
     """
-    RESTOCK = "restock"
-    SALE = "sale"
-    ADJUST = "adjust"
+    RESTOCK = "Restock"
+    SALE = "Sale"
+    USAGE = "Usage"
+    ADJUSTMENT = "Adjustment"
 
     TYPE_CHOICES = [
         (RESTOCK, "Restock"),
-        (SALE, "Sale/Usage"),
-        (ADJUST, "Adjustment"),
+        (SALE, "Sale"),
+        (USAGE, "Usage"),
+        (ADJUSTMENT, "Adjustment"),
     ]
 
-    item = models.ForeignKey(
-        InventoryItem,
-        on_delete=models.CASCADE,
-        related_name="stock_movements",
-    )
-    movement_type = models.CharField(max_length=12, choices=TYPE_CHOICES)
-    delta = models.IntegerField()  # positive or negative
+    item = models.ForeignKey(InventoryItem, related_name="stock_movements", on_delete=models.CASCADE)
+    movement_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    delta = models.IntegerField()  # can be negative
     note = models.CharField(max_length=255, blank=True, default="")
-
-    created_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
+        ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f"{self.item.part_number} {self.movement_type} {self.delta}"
+        return f"{self.movement_type} {self.delta} ({self.item.part_number})"

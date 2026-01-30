@@ -40,6 +40,5 @@ class MeView(APIView):
             "email": u.email or "",
             "name": (u.first_name or "").strip() or (u.username or ""),
             "role": getattr(p, "role", "staff"),
-            "garageName": getattr(p, "garage_name", ""),
         }
         return Response(MeSerializer(payload).data)
