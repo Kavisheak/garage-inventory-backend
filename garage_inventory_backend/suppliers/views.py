@@ -1,8 +1,9 @@
 from django.db import transaction
 from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.exceptions import PermissionDenied
 
-from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin
+from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin, IsManagerOrAdmin
 from inventory.models import InventoryItem
 from .models import Supplier
 from .serializers import SupplierSerializer
@@ -28,7 +29,6 @@ class SupplierViewSet(viewsets.ModelViewSet):
         old_name = instance.name
         updated: Supplier = serializer.save()
 
-        # Update legacy string supplier_name (single-garage mode: no tenant filter needed)
         if old_name != updated.name:
             InventoryItem.objects.filter(
                 supplier__isnull=True,
@@ -37,6 +37,10 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance: Supplier):
+        # Explicit: only manager/admin can delete
+        if not IsManagerOrAdmin().has_permission(self.request, self):
+            raise PermissionDenied("Not allowed.")
+
         InventoryItem.objects.filter(
             supplier__isnull=True,
             supplier_name=instance.name,

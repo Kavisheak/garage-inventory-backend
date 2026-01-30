@@ -21,8 +21,47 @@ class ReadOnlyForStaffWriteForManagerAdmin(BasePermission):
         if request.method in SAFE_METHODS:
             return role in ("admin", "manager", "staff")
 
-        # Write operations (including DELETE)
         return role in ("admin", "manager")
+
+
+class StaffCanWriteNoDelete(BasePermission):
+    """
+    For Inventory:
+    - staff/manager/admin can GET/POST/PUT/PATCH
+    - DELETE only manager/admin
+    """
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+
+        role = get_role(request)
+
+        if request.method in SAFE_METHODS:
+            return role in ("admin", "manager", "staff")
+
+        if request.method == "DELETE":
+            return role in ("admin", "manager")
+
+        return role in ("admin", "manager", "staff")
+
+
+class StaffCanCreateSalesUsageTransactions(BasePermission):
+    """
+    For recording customer sales / usage:
+    - staff/manager/admin can GET/POST
+    (If you later add DELETE here, keep it manager/admin only.)
+    """
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+
+        role = get_role(request)
+
+        if request.method in SAFE_METHODS:
+            return role in ("admin", "manager", "staff")
+
+        # allow staff to record sales/usage (POST/PUT/PATCH if used)
+        return role in ("admin", "manager", "staff")
 
 
 class IsManagerOrAdmin(BasePermission):

@@ -3,11 +3,12 @@ from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import InventoryItem
 from .serializers import InventoryItemSerializer
-from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin
+from accounts.permissions import StaffCanWriteNoDelete  # <-- change
 
 class InventoryItemViewSet(viewsets.ModelViewSet):
     serializer_class = InventoryItemSerializer
-    permission_classes = [ReadOnlyForStaffWriteForManagerAdmin]
+    permission_classes = [StaffCanWriteNoDelete]  # <-- change
+
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ["part_number", "name", "category", "location", "supplier__name", "supplier_name"]
     filterset_fields = ["category"]
