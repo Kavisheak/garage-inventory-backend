@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 
-from accounts.permissions import IsManagerOrAdmin
+from accounts.permissions import IsManagerOrAdmin, StaffCanCreateSalesUsageTransactions
 from inventory.models import InventoryItem
 from stock_tracking.models import StockMovement
 from .models import SalesUsageTransaction
@@ -79,7 +79,7 @@ class SalesUsageWeekly(APIView):
 
 
 class SalesUsageTransactions(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [StaffCanCreateSalesUsageTransactions]
 
     def get(self, request):
         t = (request.GET.get("type") or "").strip()
