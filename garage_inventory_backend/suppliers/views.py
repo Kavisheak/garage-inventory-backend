@@ -3,8 +3,12 @@ from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.exceptions import PermissionDenied
 
+from django.db.models import OuterRef, Subquery, Count, IntegerField, Value  # <-- add
+from django.db.models.functions import Coalesce  # <-- add
+
 from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin, IsManagerOrAdmin
 from inventory.models import InventoryItem
+from purchase_orders.models import PurchaseOrder  # <-- add
 from .models import Supplier
 from .serializers import SupplierSerializer
 
@@ -18,7 +22,23 @@ class SupplierViewSet(viewsets.ModelViewSet):
     filterset_fields = ["name"]
 
     def get_queryset(self):
-        return Supplier.objects.all()
+        po_counts = (
+            PurchaseOrder.objects.filter(supplier_name=OuterRef("name"))
+            .exclude(status=PurchaseOrder.CANCELED)  # count Pending/Approved/Shipped/Delivered
+            .values("supplier_name")
+            .annotate(c=Count("id"))
+            .values("c")[:1]
+        )
+
+        return (
+            Supplier.objects.all()
+            .annotate(
+                orders_calc=Coalesce(
+                    Subquery(po_counts, output_field=IntegerField()),
+                    Value(0),
+                )
+            )
+        )
 
     def perform_create(self, serializer):
         serializer.save()
@@ -37,7 +57,6 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_destroy(self, instance: Supplier):
-        # Explicit: only manager/admin can delete
         if not IsManagerOrAdmin().has_permission(self.request, self):
             raise PermissionDenied("Not allowed.")
 
