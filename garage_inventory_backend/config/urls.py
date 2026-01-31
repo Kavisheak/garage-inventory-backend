@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/stock-tracking/", include("stock_tracking.urls")),
     path("api/sales-usage/", include("sales_usage.urls")),
     path("api/", include("purchase_orders.urls")),
-    path("api/dashboard/", include("dashboard.urls")),  # <-- add
-    path("api/auth/", include("accounts.urls")),  # <-- add
+    path("api/dashboard/", include("dashboard.urls")),
+    path("api/auth/", include("accounts.urls")),
+    path("api/settings/", include("settings.urls")),
 ]

@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "purchase_orders",
     "dashboard",
     "accounts.apps.AccountsConfig",  # <-- change from "accounts"
+    "settings",  # <-- add (your existing settings app)
 ]
 
 MIDDLEWARE = [
@@ -137,7 +138,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:3001",
-    "http://127.0.0.1:3001",
+    "http://localhost:3001",
     "http://localhost:5173",      # <-- add (Vite)
     "http://127.0.0.1:5173",      # <-- add (Vite)
 ]

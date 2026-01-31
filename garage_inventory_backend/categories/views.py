@@ -2,7 +2,7 @@ from django.db import transaction
 from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 
-from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin
+from accounts.permissions import StaffCanWriteNoDelete  # <-- change
 from inventory.models import InventoryItem
 from .models import Category
 from .serializers import CategorySerializer
@@ -10,7 +10,7 @@ from .serializers import CategorySerializer
 
 class CategoryViewSet(viewsets.ModelViewSet):
     serializer_class = CategorySerializer
-    permission_classes = [ReadOnlyForStaffWriteForManagerAdmin]
+    permission_classes = [StaffCanWriteNoDelete]  # <-- change
 
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
     search_fields = ["name", "description", "color"]
