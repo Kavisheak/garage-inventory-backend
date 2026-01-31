@@ -23,8 +23,10 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         po_counts = (
-            PurchaseOrder.objects.filter(supplier_name=OuterRef("name"))
-            .exclude(status=PurchaseOrder.CANCELED)  # count Pending/Approved/Shipped/Delivered
+            PurchaseOrder.objects.filter(
+                supplier_name=OuterRef("name"),
+                status=PurchaseOrder.DELIVERED,  # <-- only count Delivered
+            )
             .values("supplier_name")
             .annotate(c=Count("id"))
             .values("c")[:1]
@@ -54,6 +56,9 @@ class SupplierViewSet(viewsets.ModelViewSet):
                 supplier__isnull=True,
                 supplier_name=old_name,
             ).update(supplier_name=updated.name)
+
+            # ✅ add this so supplier PO counts don’t break after rename
+            PurchaseOrder.objects.filter(supplier_name=old_name).update(supplier_name=updated.name)
 
     @transaction.atomic
     def perform_destroy(self, instance: Supplier):
