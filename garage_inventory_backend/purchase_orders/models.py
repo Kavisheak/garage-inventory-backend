@@ -19,6 +19,10 @@ class PurchaseOrder(models.Model):
 
     po_number = models.CharField(max_length=40, unique=True)
     supplier_name = models.CharField(max_length=200, blank=True, default="")
+
+    order_date = models.DateField(null=True, blank=True)
+    expected_date = models.DateField(null=True, blank=True)
+
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=PENDING)
     items_summary = models.TextField(blank=True, default="")
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)

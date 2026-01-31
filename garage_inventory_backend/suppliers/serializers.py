@@ -30,9 +30,10 @@ class SupplierSerializer(serializers.ModelSerializer):
         if v is not None:
             return int(v)
 
-        # Fallback (works for detail views if annotation not present)
+        # Fallback: only count Delivered
         return (
-            PurchaseOrder.objects.filter(supplier_name=obj.name)
-            .exclude(status=PurchaseOrder.CANCELED)
-            .count()
+            PurchaseOrder.objects.filter(
+                supplier_name=obj.name,
+                status=PurchaseOrder.DELIVERED,
+            ).count()
         )
