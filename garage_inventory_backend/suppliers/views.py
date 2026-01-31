@@ -3,12 +3,12 @@ from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.exceptions import PermissionDenied
 
-from django.db.models import OuterRef, Subquery, Count, IntegerField, Value  # <-- add
-from django.db.models.functions import Coalesce  # <-- add
+from django.db.models import OuterRef, Subquery, Count, IntegerField, Value
+from django.db.models.functions import Coalesce
 
 from accounts.permissions import ReadOnlyForStaffWriteForManagerAdmin, IsManagerOrAdmin
 from inventory.models import InventoryItem
-from purchase_orders.models import PurchaseOrder  # <-- add
+from purchase_orders.models import PurchaseOrder
 from .models import Supplier
 from .serializers import SupplierSerializer
 
@@ -50,10 +50,14 @@ class SupplierViewSet(viewsets.ModelViewSet):
         updated: Supplier = serializer.save()
 
         if old_name != updated.name:
+            # Update legacy inventory rows that store supplier name as string
             InventoryItem.objects.filter(
                 supplier__isnull=True,
                 supplier_name=old_name,
             ).update(supplier_name=updated.name)
+
+            # Keep PO supplier_name in sync (otherwise orders count breaks after rename)
+            PurchaseOrder.objects.filter(supplier_name=old_name).update(supplier_name=updated.name)
 
     @transaction.atomic
     def perform_destroy(self, instance: Supplier):

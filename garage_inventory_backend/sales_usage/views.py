@@ -6,9 +6,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
 
-from accounts.permissions import IsManagerOrAdmin, StaffCanCreateSalesUsageTransactions
+from accounts.permissions import StaffCanCreateSalesUsageTransactions
 from inventory.models import InventoryItem
 from stock_tracking.models import StockMovement
 from .models import SalesUsageTransaction
@@ -79,6 +78,7 @@ class SalesUsageWeekly(APIView):
 
 
 class SalesUsageTransactions(APIView):
+    # staff/manager/admin can GET/POST (permission class controls this)
     permission_classes = [StaffCanCreateSalesUsageTransactions]
 
     def get(self, request):
@@ -102,9 +102,6 @@ class SalesUsageTransactions(APIView):
 
     @transaction.atomic
     def post(self, request):
-        if not IsManagerOrAdmin().has_permission(request, self):
-            return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
-
         txn_type = (request.data.get("txn_type") or "").strip()
         item_name = (request.data.get("item_name") or request.data.get("item") or "").strip()
         part_number = (request.data.get("part_number") or request.data.get("partNumber") or "").strip()
@@ -129,6 +126,7 @@ class SalesUsageTransactions(APIView):
         if qty <= 0:
             return Response({"detail": "qty must be > 0"}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Lock the inventory row if we can identify it by part_number
         item = None
         if part_number:
             item = (
@@ -137,7 +135,15 @@ class SalesUsageTransactions(APIView):
                 .first()
             )
 
+        # IMPORTANT: validate stock BEFORE creating the transaction
+        if item and int(item.qty or 0) < qty:
+            return Response(
+                {"detail": f"Not enough stock for {item.part_number}. Current={item.qty}, requested={qty}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         total = round(qty * unit_price, 2)
+
         txn = SalesUsageTransaction.objects.create(
             txn_id=_next_txn_id(),
             txn_type=txn_type,
@@ -150,19 +156,16 @@ class SalesUsageTransactions(APIView):
             customer=customer or ("Internal Workshop" if txn_type == SalesUsageTransaction.USAGE else ""),
         )
 
+        # Apply stock reduction + movement log for BOTH Sale and Usage
         if item:
-            if int(item.qty or 0) < qty:
-                return Response(
-                    {"detail": f"Not enough stock for {item.part_number}. Current={item.qty}, requested={qty}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
             item.qty = int(item.qty or 0) - qty
             item.save(update_fields=["qty", "updated_at"])
 
+            movement_type = StockMovement.SALE if txn_type == SalesUsageTransaction.SALE else StockMovement.USAGE
+
             StockMovement.objects.create(
                 item=item,
-                movement_type=StockMovement.SALE,
+                movement_type=movement_type,
                 delta=-qty,
                 note=f"{txn.txn_type}: {txn.customer}".strip(),
             )
